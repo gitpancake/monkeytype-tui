@@ -212,6 +212,7 @@ All releases are on the [releases page](https://github.com/gitpancake/monkeytype
 Unit tests for the typing model live in `src/test.rs`. CI runs these on every push to `main` and every pull request, in `.github/workflows/ci.yml`:
 
 ```sh
+cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo build --release
 cargo test
