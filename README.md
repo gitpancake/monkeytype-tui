@@ -155,7 +155,9 @@ The numbers are worked out like this:
 | `accuracy` | correct ÷ typed × 100 |
 | `consistency` | (1 − standard deviation ÷ mean) × 100, over the once-a-second speed samples |
 
-The space after each finished word counts as one correct character.
+The space after a word counts as one typed character. It counts as correct only if you typed that word with no mistakes.
+
+A test shorter than one second is scored as if it took one second.
 
 | File | Job |
 | --- | --- |
