@@ -103,7 +103,9 @@ impl Test {
     }
 
     fn submit_word(&mut self) {
-        if self.is_on_last_word() && !self.ends_after_last_word() {
+        let is_last_word_untouched = self.typed[self.current_word].is_empty();
+        let can_leave_last_word = self.ends_after_last_word() && !is_last_word_untouched;
+        if self.is_on_last_word() && !can_leave_last_word {
             return;
         }
         let target_len = self.words[self.current_word].chars().count();
@@ -290,6 +292,14 @@ mod tests {
         assert!(!test.finished());
         type_text(&mut test, " ");
         assert!(test.finished());
+    }
+
+    #[test]
+    fn space_on_an_untouched_last_word_does_not_finish_words_mode() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "the  ");
+        assert!(!test.finished());
+        assert_eq!(test.current_word, 1);
     }
 
     #[test]
