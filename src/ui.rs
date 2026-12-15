@@ -24,11 +24,7 @@ pub enum Outcome {
     Sync(TestResult),
 }
 
-pub fn run(
-    mode: Mode,
-    initial: Option<TestResult>,
-    sync_status: Option<&str>,
-) -> Result<Outcome> {
+pub fn run(mode: Mode, initial: Option<TestResult>, sync_status: Option<&str>) -> Result<Outcome> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
