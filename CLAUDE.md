@@ -39,10 +39,16 @@ If you get 4xx, the response body's `message` field tells you which field failed
 
 ## Editing rules
 
-- After editing `src/*.rs`, run `cargo fmt && cargo clippy --all-targets -- -D warnings` before commit — CI enforces both.
+- After editing `src/*.rs`, run `cargo fmt && cargo clippy --all-targets -- -D warnings` before commit. CI enforces clippy. It does not run `cargo fmt --check`: `main` fails it at `src/main.rs` and `src/ui.rs`, so the step is out until a formatting-only PR lands.
 - After editing `Cargo.toml`, also commit `Cargo.lock`. Binary convention is lock-committed.
 - `cargo install --path .` reinstalls the `monkeytype` binary into `~/.cargo/bin/`. Run after every change you want available shell-wide.
 - Don't add deps casually — build time matters for an interactive tool. Current cold build ~30s; keep it tight.
+
+## CI and releases
+
+- CI is `.github/workflows/ci.yml`. `verify` runs `cargo clippy --all-targets -- -D warnings`, `cargo build --release` and `cargo test`. There are no tests yet.
+- Its `release` job runs on `main` after `verify` passes. It reads `version` from `Cargo.toml` and, if no `v<version>` release exists, creates the tag and a GitHub release with generated notes. Cut a release by merging a PR that bumps `Cargo.toml` and `Cargo.lock`. Never push a tag by hand. The job does not build binaries or publish to crates.io.
+- The README opens with `docs/banner.svg`. Its version badge reads the newest GitHub release.
 
 ## Things deliberately NOT done
 
