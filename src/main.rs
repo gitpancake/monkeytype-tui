@@ -53,8 +53,7 @@ async fn main() -> Result<()> {
                             Err(e) => sync_status = Some(format!("sync failed: {e}")),
                         },
                         None => {
-                            sync_status =
-                                Some("no MONKEYTYPE_APE_KEY set — cannot sync".into());
+                            sync_status = Some("no MONKEYTYPE_APE_KEY set — cannot sync".into());
                         }
                     }
                 }
