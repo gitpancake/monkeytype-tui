@@ -69,7 +69,7 @@ monkeytype [--time SECONDS] [--words COUNT] [--no-sync]
 | Option | What it does |
 | --- | --- |
 | `-t`, `--time <TIME>` | Length of the test in seconds. The default is 30. |
-| `-w`, `--words <WORDS>` | Show a fixed number of words in place of a clock. It overrides `--time`. See [Known gaps](#known-gaps) before you use it. |
+| `-w`, `--words <WORDS>` | Show a fixed number of words in place of a clock. It overrides `--time`. The test ends when you type the last word correctly, or press space after it. |
 | `--no-sync` | Never send a result. Pressing `s` shows `sync disabled (--no-sync)`. |
 | `-h`, `--help` | Print help. |
 
@@ -168,7 +168,6 @@ The space after each finished word counts as one correct character.
 
 ## Known gaps
 
-- **`--words` does not finish.** The counter stops one short of the target, so the results screen never comes up. Press `Esc` to leave. Use `--time`.
 - English only, from one 200-word list.
 - No timing of single keystrokes, so synced results may be rejected.
 - Consistency is a simpler formula than the one monkeytype.com uses, so the number can differ from the site's.
@@ -208,7 +207,7 @@ All releases are on the [releases page](https://github.com/gitpancake/monkeytype
 
 ## Tests
 
-There are no unit tests yet. CI runs these on every push to `main` and every pull request, in `.github/workflows/ci.yml`:
+Unit tests for the typing model live in `src/test.rs`. CI runs these on every push to `main` and every pull request, in `.github/workflows/ci.yml`:
 
 ```sh
 cargo clippy --all-targets -- -D warnings

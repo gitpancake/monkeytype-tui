@@ -76,37 +76,77 @@ impl Test {
     }
 
     pub fn type_char(&mut self, c: char) {
+        if self.is_past_last_word() {
+            return;
+        }
         if self.started.is_none() {
             self.started = Some(Instant::now());
         }
-        if c == ' ' {
-            // advance word
-            if self.current_word + 1 < self.words.len() {
-                // count missed chars on this word
-                let target = &self.words[self.current_word];
-                let typed = &self.typed[self.current_word];
-                if typed.len() < target.len() {
-                    self.errors_total += (target.len() - typed.len()) as u32;
-                }
-                self.current_word += 1;
-                self.current_char = 0;
-            }
-        } else if c == '\u{8}' {
-            // backspace
-            if self.current_char > 0 {
-                self.current_char -= 1;
-                self.typed[self.current_word].pop();
-            }
-        } else {
-            let target = self.words[self.current_word].chars().nth(self.current_char);
-            let correct = target.map(|t| t == c).unwrap_or(false);
-            if !correct {
-                self.errors_total += 1;
-            }
-            self.typed[self.current_word].push(Some(c));
-            self.current_char += 1;
+        match c {
+            ' ' => self.submit_word(),
+            '\u{8}' => self.erase_char(),
+            _ => self.push_char(c),
         }
         self.maybe_sample();
+    }
+
+    fn is_past_last_word(&self) -> bool {
+        self.current_word >= self.words.len()
+    }
+
+    fn is_on_last_word(&self) -> bool {
+        self.current_word + 1 == self.words.len()
+    }
+
+    fn ends_after_last_word(&self) -> bool {
+        matches!(self.mode, Mode::Words(_))
+    }
+
+    fn submit_word(&mut self) {
+        let is_last_word_untouched = self.typed[self.current_word].is_empty();
+        let can_leave_last_word = self.ends_after_last_word() && !is_last_word_untouched;
+        if self.is_on_last_word() && !can_leave_last_word {
+            return;
+        }
+        let target_len = self.words[self.current_word].chars().count();
+        let typed_len = self.typed[self.current_word].len();
+        if typed_len < target_len {
+            self.errors_total += (target_len - typed_len) as u32;
+        }
+        self.advance_word();
+    }
+
+    fn advance_word(&mut self) {
+        self.current_word += 1;
+        self.current_char = 0;
+    }
+
+    fn erase_char(&mut self) {
+        if self.current_char == 0 {
+            return;
+        }
+        self.current_char -= 1;
+        self.typed[self.current_word].pop();
+    }
+
+    fn push_char(&mut self, c: char) {
+        let target = self.words[self.current_word].chars().nth(self.current_char);
+        if target != Some(c) {
+            self.errors_total += 1;
+        }
+        self.typed[self.current_word].push(Some(c));
+        self.current_char += 1;
+        if self.is_last_word_typed_correctly() && self.ends_after_last_word() {
+            self.advance_word();
+        }
+    }
+
+    fn is_last_word_typed_correctly(&self) -> bool {
+        self.is_on_last_word()
+            && self.typed[self.current_word]
+                .iter()
+                .copied()
+                .eq(self.words[self.current_word].chars().map(Some))
     }
 
     fn maybe_sample(&mut self) {
@@ -223,4 +263,76 @@ fn consistency_pct(samples: &[f64]) -> f64 {
     let sd = var.sqrt();
     let cv = sd / mean;
     ((1.0 - cv).max(0.0) * 100.0).min(100.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words_test(words: &[&str]) -> Test {
+        let owned: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+        Test::new(Mode::Words(owned.len() as u32), owned)
+    }
+
+    fn type_text(test: &mut Test, text: &str) {
+        text.chars().for_each(|c| test.type_char(c));
+    }
+
+    #[test]
+    fn words_mode_finishes_when_the_last_word_is_typed_correctly() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "the cat");
+        assert!(test.finished());
+    }
+
+    #[test]
+    fn words_mode_finishes_on_space_after_a_mistyped_last_word() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "the cax");
+        assert!(!test.finished());
+        type_text(&mut test, " ");
+        assert!(test.finished());
+    }
+
+    #[test]
+    fn space_on_an_untouched_last_word_does_not_finish_words_mode() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "the  ");
+        assert!(!test.finished());
+        assert_eq!(test.current_word, 1);
+    }
+
+    #[test]
+    fn words_mode_is_not_finished_before_the_last_word() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "the ca");
+        assert!(!test.finished());
+    }
+
+    #[test]
+    fn keys_after_the_last_word_are_ignored() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "the cat x");
+        assert!(test.finished());
+        assert_eq!(test.char_counts(), (6, 6));
+    }
+
+    #[test]
+    fn a_finished_words_test_counts_one_space_between_two_words() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "the cat");
+        let result = test.finalize();
+        assert_eq!(result.correct_chars, 6);
+        assert_eq!(result.missed_chars, 0);
+        assert!((result.accuracy - 100.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn time_mode_stays_on_the_last_word_when_words_run_out() {
+        let owned = vec!["the".to_string(), "cat".to_string()];
+        let mut test = Test::new(Mode::Time(30), owned);
+        type_text(&mut test, "the cat ");
+        assert_eq!(test.current_word, 1);
+        assert!(!test.finished());
+    }
 }
