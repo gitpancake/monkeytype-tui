@@ -24,7 +24,7 @@ Match monkeytype where possible (see `frontend/src/ts/test/test-stats.ts` upstre
 - `accuracy = correct / total * 100`
 - `consistency = (1 - stddev/mean) * 100` per-second WPM samples — simpler than monkeytype's Kovalchik-scaled formula. Port `kogasa` from `frontend/src/ts/utils/misc.ts` if you need parity.
 
-Spaces between completed words count as one correct char each (monkeytype convention).
+A space between completed words counts as one typed char. It is correct only when the word before it was typed exactly. `finalize` floors the duration at `MIN_SCORED_SECONDS` (1s), so a one-keystroke test cannot report a five-figure WPM.
 
 ## Result submission gotchas
 

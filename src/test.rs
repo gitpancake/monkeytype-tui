@@ -1,5 +1,7 @@
 use std::time::Instant;
 
+const MIN_SCORED_SECONDS: f64 = 1.0;
+
 #[derive(Clone, Copy, Debug)]
 pub enum Mode {
     Time(u32),
@@ -142,11 +144,14 @@ impl Test {
     }
 
     fn is_last_word_typed_correctly(&self) -> bool {
-        self.is_on_last_word()
-            && self.typed[self.current_word]
-                .iter()
-                .copied()
-                .eq(self.words[self.current_word].chars().map(Some))
+        self.is_on_last_word() && self.is_word_typed_correctly(self.current_word)
+    }
+
+    fn is_word_typed_correctly(&self, word: usize) -> bool {
+        self.typed[word]
+            .iter()
+            .copied()
+            .eq(self.words[word].chars().map(Some))
     }
 
     fn maybe_sample(&mut self) {
@@ -177,7 +182,7 @@ impl Test {
     }
 
     pub fn finalize(self) -> TestResult {
-        let duration = self.elapsed().max(0.001);
+        let duration = self.elapsed().max(MIN_SCORED_SECONDS);
         let (correct, total) = self.char_counts();
         let incorrect = total - correct;
         // missed/extra: simple approximation
@@ -194,9 +199,11 @@ impl Test {
             }
         }
 
-        // include spaces between completed words as correct chars (monkeytype counts them)
         let space_chars = self.current_word.min(self.words.len().saturating_sub(1));
-        let correct_with_space = correct + space_chars;
+        let correct_space_chars = (0..space_chars)
+            .filter(|&word| self.is_word_typed_correctly(word))
+            .count();
+        let correct_with_space = correct + correct_space_chars;
         let total_with_space = total + space_chars;
 
         let minutes = duration / 60.0;
@@ -325,6 +332,45 @@ mod tests {
         assert_eq!(result.correct_chars, 6);
         assert_eq!(result.missed_chars, 0);
         assert!((result.accuracy - 100.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn the_space_after_a_mistyped_word_is_not_a_correct_char() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "thx cat");
+        let result = test.finalize();
+        assert!((result.accuracy - 5.0 / 7.0 * 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_space_after_a_skipped_word_is_not_a_correct_char() {
+        let mut test = words_test(&["the", "cat"]);
+        type_text(&mut test, "t cat");
+        let result = test.finalize();
+        assert!((result.accuracy - 4.0 / 5.0 * 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn skipping_every_word_scores_no_speed_and_no_accuracy() {
+        let mut test = Test::new(
+            Mode::Time(30),
+            vec!["the".to_string(), "cat".to_string(), "sat".to_string()],
+        );
+        type_text(&mut test, "  ");
+        let result = test.finalize();
+        assert_eq!(result.wpm, 0.0);
+        assert_eq!(result.accuracy, 0.0);
+        assert!(result.raw_wpm > 0.0);
+    }
+
+    #[test]
+    fn a_test_shorter_than_a_second_is_scored_over_one_second() {
+        let mut test = words_test(&["a"]);
+        type_text(&mut test, "a");
+        assert!(test.finished());
+        let result = test.finalize();
+        assert_eq!(result.test_duration, 1.0);
+        assert!((result.wpm - 12.0).abs() < 1e-9);
     }
 
     #[test]
