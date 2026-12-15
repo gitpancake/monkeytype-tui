@@ -46,7 +46,7 @@ If you get 4xx, the response body's `message` field tells you which field failed
 
 ## CI and releases
 
-- CI is `.github/workflows/ci.yml`. `verify` runs `cargo clippy --all-targets -- -D warnings`, `cargo build --release` and `cargo test`. There are no tests yet.
+- CI is `.github/workflows/ci.yml`. `verify` runs `cargo clippy --all-targets -- -D warnings`, `cargo build --release` and `cargo test`. Unit tests for the typing model live at the bottom of `src/test.rs`.
 - Its `release` job runs on `main` after `verify` passes. It reads `version` from `Cargo.toml` and, if no `v<version>` release exists, creates the tag and a GitHub release with generated notes. Cut a release by merging a PR that bumps `Cargo.toml` and `Cargo.lock`. Never push a tag by hand. The job does not build binaries or publish to crates.io.
 - The README opens with `docs/banner.svg`. Its version badge reads the newest GitHub release.
 
